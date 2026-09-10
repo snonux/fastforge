@@ -15,6 +15,11 @@ void test_history_chunks_cover_the_whole_history_array(void);
 void test_history_chunk_entry_count_splits_history(void);
 void test_history_chunk_entry_count_rejects_out_of_range_input(void);
 
+void test_preset_menu_dense_order_and_kinds(void);
+void test_preset_menu_titles_and_hours_match_full_sequence(void);
+void test_preset_menu_timed_starts_use_shared_hours(void);
+void test_preset_menu_rejects_invalid_kinds_and_mismatches(void);
+
 void setUp(void) {}
 void tearDown(void) {}
 
@@ -35,6 +40,11 @@ int main(void) {
   RUN_TEST(test_history_chunks_cover_the_whole_history_array);
   RUN_TEST(test_history_chunk_entry_count_splits_history);
   RUN_TEST(test_history_chunk_entry_count_rejects_out_of_range_input);
+
+  RUN_TEST(test_preset_menu_dense_order_and_kinds);
+  RUN_TEST(test_preset_menu_titles_and_hours_match_full_sequence);
+  RUN_TEST(test_preset_menu_timed_starts_use_shared_hours);
+  RUN_TEST(test_preset_menu_rejects_invalid_kinds_and_mismatches);
 
   return UNITY_END();
 }

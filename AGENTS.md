@@ -155,6 +155,11 @@ Commit these project files when changed:
 - `src/c/fastforge_internal.h`
 - `src/c/fastforge.h`
 - `src/c/fastforge_types.h`
+- `src/c/fastforge_presets.h`
+- `src/c/fastforge_logic.c`
+- `src/c/fastforge_logic.h`
+- `src/c/fastforge_time.c`
+- `tests/`
 - `screenshots/`
 - `.gitignore`
 

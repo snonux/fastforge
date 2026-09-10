@@ -1,4 +1,5 @@
 #include "fastforge_internal.h"
+#include "fastforge_presets.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -14,30 +15,6 @@ enum {
   MAIN_MENU_INDEX_SETTINGS = 7,
   MAIN_MENU_INDEX_ABOUT = 8,
   MAIN_MENU_ITEM_COUNT = 9
-};
-
-enum {
-  PRESET_MENU_INDEX_16H = 0,
-  PRESET_MENU_INDEX_18H = 1,
-  PRESET_MENU_INDEX_20H = 2,
-  PRESET_MENU_INDEX_24H = 3,
-  PRESET_MENU_INDEX_26H = 4,
-  PRESET_MENU_INDEX_28H = 5,
-  PRESET_MENU_INDEX_30H = 6,
-  PRESET_MENU_INDEX_36H = 7,
-  PRESET_MENU_INDEX_OPEN = 8, /* count up, no goal and no alarm */
-  PRESET_MENU_INDEX_10S = 9,  /* dev/test: fires alarm after 10 s */
-  PRESET_MENU_ITEM_COUNT = 10
-};
-
-/* Target duration behind each preset, in whole hours; 0 marks a preset with
- * no fixed duration (Open-ended, and the dev 10s test). Shared by the accent
- * colour ramp and the presets menu's projected "Ends HH:MM" line. */
-static const uint8_t s_preset_target_hours[PRESET_MENU_ITEM_COUNT] = {
-  [PRESET_MENU_INDEX_16H] = 16, [PRESET_MENU_INDEX_18H] = 18, [PRESET_MENU_INDEX_20H] = 20,
-  [PRESET_MENU_INDEX_24H] = 24, [PRESET_MENU_INDEX_26H] = 26, [PRESET_MENU_INDEX_28H] = 28,
-  [PRESET_MENU_INDEX_30H] = 30, [PRESET_MENU_INDEX_36H] = 36,
-  [PRESET_MENU_INDEX_OPEN] = 0, [PRESET_MENU_INDEX_10S] = 0
 };
 
 static Window *s_menu_window;
@@ -420,7 +397,7 @@ static GColor main_menu_accent_color_for_index(int index) {
  * commits to. Open-ended (no fixed target) and the dev 10s preset fall
  * through to level 0 (neutral grey) since neither has a real duration. */
 static GColor preset_menu_accent_color_for_index(int index) {
-  time_t target_seconds = (time_t)s_preset_target_hours[index] * 3600;
+  time_t target_seconds = (time_t)FF_PRESET_TARGET_HOURS[index] * 3600;
   return stage_color_for_level(stage_level_for_elapsed(target_seconds));
 }
 
@@ -1843,64 +1820,22 @@ static void start_fast_from_test_preset(void) {
   enter_running_timer_from_presets();
 }
 
-static void preset_10s_callback(int index, void *context) {
-  (void)index;
+static void preset_select_callback(int index, void *context) {
   (void)context;
-  start_fast_from_test_preset();
-}
-
-static void preset_open_callback(int index, void *context) {
-  (void)index;
-  (void)context;
-  start_open_ended_fast();
-}
-
-static void preset_16h_callback(int index, void *context) {
-  (void)index;
-  (void)context;
-  start_fast_from_preset(16 * 60);
-}
-
-static void preset_18h_callback(int index, void *context) {
-  (void)index;
-  (void)context;
-  start_fast_from_preset(18 * 60);
-}
-
-static void preset_20h_callback(int index, void *context) {
-  (void)index;
-  (void)context;
-  start_fast_from_preset(20 * 60);
-}
-
-static void preset_24h_callback(int index, void *context) {
-  (void)index;
-  (void)context;
-  start_fast_from_preset(24 * 60);
-}
-
-static void preset_26h_callback(int index, void *context) {
-  (void)index;
-  (void)context;
-  start_fast_from_preset(26 * 60);
-}
-
-static void preset_28h_callback(int index, void *context) {
-  (void)index;
-  (void)context;
-  start_fast_from_preset(28 * 60);
-}
-
-static void preset_30h_callback(int index, void *context) {
-  (void)index;
-  (void)context;
-  start_fast_from_preset(30 * 60);
-}
-
-static void preset_36h_callback(int index, void *context) {
-  (void)index;
-  (void)context;
-  start_fast_from_preset(36 * 60);
+  if (index < 0 || index >= PRESET_MENU_ITEM_COUNT) {
+    return;
+  }
+  switch (ff_preset_kind(index)) {
+    case FF_PRESET_KIND_OPEN:
+      start_open_ended_fast();
+      return;
+    case FF_PRESET_KIND_TEST_10S:
+      start_fast_from_test_preset();
+      return;
+    case FF_PRESET_KIND_HOURS:
+      start_fast_from_preset(ff_preset_target_minutes(index));
+      return;
+  }
 }
 
 static void timer_select_click_handler(ClickRecognizerRef recognizer, void *context) {
@@ -2469,11 +2404,11 @@ static void refresh_presets_menu_end_times(void) {
 #if FASTFORGE_SHOW_GOAL_CLOCK
   time_t now = fastforge_now();
   for (int i = 0; i < PRESET_MENU_ITEM_COUNT; i++) {
-    if (s_preset_target_hours[i] == 0) {
+    if (FF_PRESET_TARGET_HOURS[i] == 0) {
       s_presets_menu_end_time_lines[i][0] = '\0';
       continue;
     }
-    time_t end_time = now + (time_t)s_preset_target_hours[i] * 3600;
+    time_t end_time = now + (time_t)FF_PRESET_TARGET_HOURS[i] * 3600;
     char clock_text[20];
     format_clock_time(end_time, now, clock_text, sizeof(clock_text));
     snprintf(s_presets_menu_end_time_lines[i], sizeof(s_presets_menu_end_time_lines[i]),
@@ -2490,6 +2425,7 @@ static void presets_window_load(Window *window) {
   GRect bounds = layer_get_bounds(window_layer);
   ContentRect cr = content_rect(bounds);
   GRect menu_bounds = GRect(cr.ox, cr.oy, cr.cw, bounds.size.h - 2 * cr.oy);
+  /* Default highlight is row 0 = Open ended (intentional: one Select starts it). */
   s_presets_menu_ctx = (FfMenuCtx){ s_presets_menu_items, PRESET_MENU_ITEM_COUNT,
                                     "Start New Fast", NULL, s_presets_menu_accent_colors,
                                     s_presets_menu_end_time_ptrs };
@@ -3166,59 +3102,15 @@ static void configure_main_menu_items(void) {
 }
 
 static void configure_preset_items(void) {
-  s_presets_menu_items[PRESET_MENU_INDEX_16H] = (SimpleMenuItem) {
-    .title = "16 hours",
-    .subtitle = "Beginner baseline",
-    .callback = preset_16h_callback
-  };
-  s_presets_menu_items[PRESET_MENU_INDEX_18H] = (SimpleMenuItem) {
-    .title = "18 hours",
-    .subtitle = "Moderate challenge",
-    .callback = preset_18h_callback
-  };
-  s_presets_menu_items[PRESET_MENU_INDEX_20H] = (SimpleMenuItem) {
-    .title = "20 hours",
-    .subtitle = "Aggressive cutting",
-    .callback = preset_20h_callback
-  };
-  s_presets_menu_items[PRESET_MENU_INDEX_24H] = (SimpleMenuItem) {
-    .title = "24 hours",
-    .subtitle = "OMAD extended",
-    .callback = preset_24h_callback
-  };
-  s_presets_menu_items[PRESET_MENU_INDEX_26H] = (SimpleMenuItem) {
-    .title = "26 hours",
-    .subtitle = "Long adaptation",
-    .callback = preset_26h_callback
-  };
-  s_presets_menu_items[PRESET_MENU_INDEX_28H] = (SimpleMenuItem) {
-    .title = "28 hours",
-    .subtitle = "Extended burn",
-    .callback = preset_28h_callback
-  };
-  s_presets_menu_items[PRESET_MENU_INDEX_30H] = (SimpleMenuItem) {
-    .title = "30 hours",
-    .subtitle = "Deep focus",
-    .callback = preset_30h_callback
-  };
-  s_presets_menu_items[PRESET_MENU_INDEX_36H] = (SimpleMenuItem) {
-    .title = "36 hours",
-    .subtitle = "Deep ketosis push",
-    .callback = preset_36h_callback
-  };
-  /* Open-ended mode: no goal, no alarm, timer counts up until stopped. */
-  s_presets_menu_items[PRESET_MENU_INDEX_OPEN] = (SimpleMenuItem) {
-    .title = "Open ended",
-    .subtitle = "No goal, count up",
-    .callback = preset_open_callback
-  };
-  /* Dev/test preset: alarm fires after 10 s so the goal-reached flow can be
-   * exercised quickly without waiting hours. Kept permanently as last item. */
-  s_presets_menu_items[PRESET_MENU_INDEX_10S] = (SimpleMenuItem) {
-    .title = "10 seconds",
-    .subtitle = "Dev: test goal alarm",
-    .callback = preset_10s_callback
-  };
+  /* Single select callback + shared tables: titles, hours, and start minutes
+   * cannot drift from each other or from host tests of fastforge_presets.h. */
+  for (int i = 0; i < PRESET_MENU_ITEM_COUNT; i++) {
+    s_presets_menu_items[i] = (SimpleMenuItem) {
+      .title = FF_PRESET_TITLES[i],
+      .subtitle = FF_PRESET_SUBTITLES[i],
+      .callback = preset_select_callback
+    };
+  }
 
   s_presets_menu_sections[0] = (SimpleMenuSection) {
     .title = "Start New Fast",
