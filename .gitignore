@@ -27,3 +27,4 @@ build/*/system_resources.resball
 .lock-*
 .cursor
 .claude
+dist/
