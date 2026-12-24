@@ -18,6 +18,7 @@ int32_t s_fake_time_offset_seconds = 0;
 int32_t s_current_fast_origin_offset_seconds = 0;
 #endif
 
+/* UTC day number that streak_data was last calculated for. */
 static time_t s_last_streak_refresh_day = 0;
 static const uint32_t s_alarm_vibe[] = {200, 100, 200, 100, 400, 100, 200};
 static VibePattern s_alarm_pattern = {
@@ -64,18 +65,22 @@ time_t fastforge_now(void) {
 }
 #endif
 
-static void recompute_streak_data_from_history(void) {
-  fastforge_streak_recompute(history, history_count, fastforge_now(), &streak_data);
-}
-
+/* Reads the clock only once: if UTC midnight passed between two reads, the new
+ * day would be remembered for a streak calculated for the old one, and the
+ * expired streak would stay on screen for another day. */
 void recompute_streak_data_for_today(void) {
-  recompute_streak_data_from_history();
-  s_last_streak_refresh_day = local_day_start(fastforge_now());
+  const time_t now = fastforge_now();
+  fastforge_streak_recompute(history, history_count, now, &streak_data);
+  s_last_streak_refresh_day = utc_day_number(now);
 }
 
+/* Called on every tick, so that an open app drops an expired streak at the same
+ * moment a relaunch would. Streaks are counted in UTC days, so the refresh has to
+ * follow the UTC day as well: waiting for local midnight left the expired streak
+ * on screen for hours outside UTC. */
 bool refresh_streak_if_day_changed(void) {
-  time_t today_day_start = local_day_start(fastforge_now());
-  if (today_day_start <= 0 || today_day_start == s_last_streak_refresh_day) {
+  const time_t today = utc_day_number(fastforge_now());
+  if (today < 0 || today == s_last_streak_refresh_day) {
     return false;
   }
 

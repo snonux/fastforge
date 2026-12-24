@@ -55,9 +55,13 @@ void format_duration_hours_minutes(time_t seconds, char *buffer, size_t size) {
   snprintf(buffer, size, "%dh %02dm", hours, minutes);
 }
 
-/* Convert a Unix timestamp to a UTC day number (seconds since epoch / 86400).
- * Avoids localtime()/mktime() calls that consume significant stack depth. */
-static time_t utc_day_number(time_t t) {
+/* Convert a Unix timestamp to a UTC day number (seconds since epoch / 86400),
+ * or -1 if it is not a valid time.
+ * Avoids localtime()/mktime() calls that consume significant stack depth.
+ *
+ * This defines what a streak day is. Code that decides when streak data is out
+ * of date must use it too, or it disagrees with fastforge_streak_recompute(). */
+time_t utc_day_number(time_t t) {
   return (t > 0) ? (t / 86400) : -1;
 }
 

@@ -10,6 +10,10 @@ void test_streak_single_recent_completion_sets_current_and_longest(void);
 void test_streak_longest_can_exceed_current_when_sequence_breaks(void);
 void test_streak_drops_to_zero_after_missing_more_than_one_day(void);
 
+void test_open_app_drops_expired_streak_at_utc_midnight(void);
+void test_open_app_ignores_local_midnight(void);
+void test_open_app_drops_streak_calculated_just_before_utc_midnight(void);
+
 void test_history_chunk_fits_into_one_persist_value(void);
 void test_history_chunks_cover_the_whole_history_array(void);
 void test_history_chunk_entry_count_splits_history(void);
@@ -35,6 +39,10 @@ int main(void) {
   RUN_TEST(test_streak_single_recent_completion_sets_current_and_longest);
   RUN_TEST(test_streak_longest_can_exceed_current_when_sequence_breaks);
   RUN_TEST(test_streak_drops_to_zero_after_missing_more_than_one_day);
+
+  RUN_TEST(test_open_app_drops_expired_streak_at_utc_midnight);
+  RUN_TEST(test_open_app_ignores_local_midnight);
+  RUN_TEST(test_open_app_drops_streak_calculated_just_before_utc_midnight);
 
   RUN_TEST(test_history_chunk_fits_into_one_persist_value);
   RUN_TEST(test_history_chunks_cover_the_whole_history_array);
